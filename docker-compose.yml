@@ -1,0 +1,101 @@
+version: '3.8'
+
+services:
+  # Base de Datos MySQL para Project 1 y 2
+  mysql_db:
+    image: mysql:8.0
+    container_name: django_mysql_db
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass123
+      MYSQL_DATABASE: instipp_db
+      MYSQL_USER: django_user
+      MYSQL_PASSWORD: django_pass123
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./db_init/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+    networks:
+      - django_network
+
+  # Proyecto 1: INSTIPP (Asistencia de Estudiantes)
+  instipp_app:
+    build:
+      context: ./instipp_project
+      dockerfile: Dockerfile
+    container_name: instipp_container
+    command: sh -c "python manage.py migrate && python create_admin.py && python manage.py runserver 0.0.0.0:8000"
+    ports:
+      - "8000:8000"
+    environment:
+      DEBUG: "True"
+      SECRET_KEY: "your-secret-key-change-in-production"
+      DB_ENGINE: "django.db.backends.mysql"
+      DB_NAME: "instipp_db"
+      DB_USER: "django_user"
+      DB_PASSWORD: "django_pass123"
+      DB_HOST: "mysql_db"
+      DB_PORT: "3306"
+    depends_on:
+      mysql_db:
+        condition: service_healthy
+    volumes:
+      - ./instipp_project:/app
+    networks:
+      - django_network
+
+  # Proyecto 2: MAJOSPORT (Gestión de Pedidos)
+  majosport_app:
+    build:
+      context: ./majosport_project
+      dockerfile: Dockerfile
+    container_name: majosport_container
+    command: sh -c "python manage.py migrate && python create_admin.py && python manage.py runserver 0.0.0.0:8000"
+    ports:
+      - "8001:8000"
+    environment:
+      DEBUG: "True"
+      SECRET_KEY: "your-secret-key-change-in-production"
+      DB_ENGINE: "django.db.backends.mysql"
+      DB_NAME: "majosport_db"
+      DB_USER: "django_user"
+      DB_PASSWORD: "django_pass123"
+      DB_HOST: "mysql_db"
+      DB_PORT: "3306"
+    depends_on:
+      mysql_db:
+        condition: service_healthy
+    volumes:
+      - ./majosport_project:/app
+    networks:
+      - django_network
+
+  # Proyecto 3: GYM PROJECT (Tareas de Gimnasio - SQLite)
+  gym_app:
+    build:
+      context: ./gym_project
+      dockerfile: Dockerfile
+    container_name: gym_container
+    command: sh -c "python manage.py migrate && python create_admin.py && python manage.py runserver 0.0.0.0:8000"
+    ports:
+      - "8002:8000"
+    environment:
+      DEBUG: "True"
+      SECRET_KEY: "your-secret-key-change-in-production"
+      DB_ENGINE: "django.db.backends.sqlite3"
+      DB_NAME: "/app/db.sqlite3"
+    volumes:
+      - ./gym_project:/app
+    networks:
+      - django_network
+
+volumes:
+  mysql_data:
+
+networks:
+  django_network:
+    driver: bridge
